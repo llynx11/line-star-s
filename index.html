@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✦ Constellation Generator | Aesthetic Coding</title>
+
+    <!-- ==================== STYLE ==================== -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: radial-gradient(ellipse at center, #0d1b2a 0%, #050a14 100%);
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            font-family: 'Segoe UI', 'Poppins', system-ui, -apple-system, sans-serif;
+            cursor: crosshair;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        #starCanvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            display: block;
+        }
+
+        /* Overlay UI – hanya terlihat saat tidak ada bintang atau sebelum interaksi */
+        .ui-overlay {
+            position: fixed;
+            z-index: 10;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 1.2rem;
+            pointer-events: none; /* agar klik tembus ke canvas */
+            text-align: center;
+            transition: opacity 0.6s ease;
+            opacity: 1;
+        }
+
+        /* Elemen di dalam overlay yang bisa diklik */
+        .btn-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.7rem;
+            justify-content: center;
+            pointer-events: all; /* tombol tetap bisa diklik */
+        }
+
+        .title {
+            font-size: clamp(1.8rem, 4vw, 3rem);
+            font-weight: 300;
+            letter-spacing: 0.15em;
+            color: #f0d78c;
+            text-shadow:
+                0 0 20px rgba(240, 215, 140, 0.6),
+                0 0 60px rgba(240, 215, 140, 0.3),
+                0 0 100px rgba(200, 160, 80, 0.2);
+            animation: titleGlow 3s ease-in-out infinite;
+            transition: opacity 0.5s ease;
+        }
+
+        @keyframes titleGlow {
+            0%,
+            100% {
+                text-shadow: 0 0 20px rgba(240, 215, 140, 0.6), 0 0 60px rgba(240, 215, 140, 0.3);
+            }
+            50% {
+                text-shadow: 0 0 35px rgba(240, 215, 140, 0.9), 0 0 90px rgba(240, 215, 140, 0.5), 0 0 140px rgba(200, 160, 80, 0.35);
+            }
+        }
+
+        .subtitle {
+            font-size: clamp(0.75rem, 1.5vw, 0.9rem);
+            font-weight: 300;
+            letter-spacing: 0.08em;
+            color: rgba(180, 200, 220, 0.8);
+            transition: opacity 0.5s ease;
+        }
+
+        .star-counter {
+            font-size: 0.85rem;
+            font-weight: 400;
+            letter-spacing: 0.06em;
+            color: rgba(200, 180, 140, 0.9);
+            background: rgba(255, 255, 255, 0.03);
+            padding: 0.4rem 1.2rem;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            transition: all 0.4s ease;
+        }
+
+        .btn {
+            padding: 0.6rem 1.5rem;
+            border-radius: 999px;
+            border: 1px solid rgba(240, 215, 140, 0.35);
+            background: rgba(20, 30, 50, 0.55);
+            color: #e8d5a3;
+            font-size: 0.8rem;
+            font-weight: 400;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: all 0.35s cubic-bezier(0.25, 0.8, 0.25, 1.2);
+            outline: none;
+            font-family: inherit;
+            white-space: nowrap;
+        }
+
+        .btn:hover {
+            background: rgba(240, 215, 140, 0.12);
+            border-color: rgba(240, 215, 140, 0.7);
+            box-shadow:
+                0 0 25px rgba(240, 215, 140, 0.3),
+                0 0 50px rgba(240, 200, 120, 0.12);
+            transform: translateY(-2px) scale(1.04);
+            color: #fff;
+        }
+
+        .btn:active {
+            transform: scale(0.94);
+            transition: all 0.1s ease;
+            box-shadow: 0 0 40px rgba(240, 215, 140, 0.5);
+        }
+
+        .btn--clear {
+            border-color: rgba(255, 140, 140, 0.4);
+            color: #f0b0b0;
+        }
+        .btn--clear:hover {
+            border-color: rgba(255, 140, 140, 0.8);
+            background: rgba(255, 100, 100, 0.1);
+            box-shadow: 0 0 25px rgba(255, 140, 140, 0.3);
+        }
+
+        /* Toast notifikasi */
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            z-index: 20;
+            background: rgba(30, 40, 60, 0.75);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            color: #e8d5a3;
+            padding: 0.5rem 1.4rem;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            letter-spacing: 0.04em;
+            border: 1px solid rgba(240, 215, 140, 0.25);
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.5s cubic-bezier(0.25, 0.8, 0.25, 1.2);
+        }
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Petunjuk kecil saat UI tersembunyi (opsional) */
+        .key-hint {
+            position: fixed;
+            bottom: 1rem;
+            right: 1.2rem;
+            z-index: 15;
+            font-size: 0.7rem;
+            color: rgba(255, 255, 255, 0.25);
+            letter-spacing: 0.05em;
+            font-weight: 300;
+            transition: opacity 0.4s ease;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="starCanvas"></canvas>
+
+    <!-- Overlay UI – akan menghilang saat bintang pertama muncul -->
+    <div class="ui-overlay" id="uiOverlay">
+        <h1 class="title" id="title">✦ Constellation ✦</h1>
+        <p class="subtitle" id="subtitle">Klik di mana saja untuk menciptakan bintang</p>
+        <div class="star-counter" id="counter">⭐ 0 bintang</div>
+        <div class="btn-group">
+            <button class="btn" id="btnRandom" title="Buat 8 bintang acak">✨ Generate Random</button>
+            <button class="btn" id="btnUndo" title="Hapus bintang terakhir">↩ Undo</button>
+            <button class="btn btn--clear" id="btnClear" title="Hapus semua bintang">✕ Clear All</button>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <!-- Petunjuk keyboard selalu terlihat samar -->
+    <div class="key-hint" id="keyHint">⌨️ R: Random | Z: Undo | C: Clear</div>
+
+    <!-- ==================== SCRIPT ==================== -->
+    <script>
+        (function() {
+            // DOM Element
+            const canvas = document.getElementById('starCanvas');
+            const ctx = canvas.getContext('2d');
+            const uiOverlay = document.getElementById('uiOverlay');
+            const counterEl = document.getElementById('counter');
+            const subtitleEl = document.getElementById('subtitle');
+            const titleEl = document.getElementById('title');
+            const toastEl = document.getElementById('toast');
+            const keyHint = document.getElementById('keyHint');
+            const btnRandom = document.getElementById('btnRandom');
+            const btnUndo = document.getElementById('btnUndo');
+            const btnClear = document.getElementById('btnClear');
+
+            // Data bintang & partikel
+            let stars = [];
+            let ambientParticles = [];
+
+            // Konfigurasi
+            const CONNECT_DISTANCE = 160; // Jarak koneksi
+            const AMBIENT_PARTICLE_COUNT = 70;
+            const STAR_RADIUS = 5;
+
+            // Tracking mouse
+            let mouseX = -100;
+            let mouseY = -100;
+            let toastTimer = null;
+
+            // ==================== RESIZE & PARTIKEL ====================
+            function resizeCanvas() {
+                canvas.width = window.innerWidth;
+                canvas.height = window.innerHeight;
+                generateAmbientParticles();
+            }
+
+            function generateAmbientParticles() {
+                ambientParticles = [];
+                for (let i = 0; i < AMBIENT_PARTICLE_COUNT; i++) {
+                    ambientParticles.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height,
+                        radius: Math.random() * 1.8 + 0.4,
+                        speedX: (Math.random() - 0.5) * 0.3,
+                        speedY: (Math.random() - 0.5) * 0.3,
+                        opacity: Math.random() * 0.5 + 0.2,
+                        twinkleSpeed: Math.random() * 0.02 + 0.005,
+                        twinkleOffset: Math.random() * Math.PI * 2,
+                    });
+                }
+            }
+
+            // ==================== MANAJEMEN BINTANG ====================
+            function addStar(x, y) {
+                // Tidak ada batasan jumlah bintang (unlimited)
+                stars.push({
+                    x: x,
+                    y: y,
+                    radius: STAR_RADIUS,
+                    pulseOffset: Math.random() * Math.PI * 2,
+                    createdAt: Date.now(),
+                });
+                updateCounter();
+                // Sembunyikan UI begitu bintang pertama muncul
+                if (stars.length === 1) {
+                    hideUI();
+                }
+                return true;
+            }
+
+            function undoLastStar() {
+                if (stars.length === 0) {
+                    showToast('🌌 Belum ada bintang untuk di-undo');
+                    return;
+                }
+                stars.pop();
+                updateCounter();
+                if (stars.length === 0) {
+                    showUI(); // Tampilkan kembali UI jika kanvas kosong
+                }
+                showToast('↩ Bintang terakhir dihapus');
+            }
+
+            function clearAllStars() {
+                if (stars.length === 0) {
+                    showToast('🌌 Kanvas sudah kosong');
+                    return;
+                }
+                const count = stars.length;
+                stars = [];
+                updateCounter();
+                showUI(); // Tampilkan UI kembali
+                showToast(`✕ ${count} bintang dihapus`);
+            }
+
+            function generateRandomStars(count = 8) {
+                const margin = 80;
+                let added = 0;
+                // Tidak ada batasan, bisa terus menambah
+                for (let i = 0; i < count; i++) {
+                    const rx = margin + Math.random() * (canvas.width - margin * 2);
+                    const ry = margin + Math.random() * (canvas.height - margin * 2);
+                    if (addStar(rx, ry)) {
+                        added++;
+                    }
+                }
+                if (added > 0) {
+                    showToast(`✨ ${added} bintang acak ditambahkan!`);
+                }
+            }
+
+            function updateCounter() {
+                counterEl.textContent = `⭐ ${stars.length} bintang`;
+                counterEl.style.transform = 'scale(1.08)';
+                setTimeout(() => {
+                    counterEl.style.transform = 'scale(1)';
+                }, 150);
+            }
+
+            // ==================== VISIBILITAS UI ====================
+            function hideUI() {
+                uiOverlay.style.opacity = '0';
+                // Tombol tidak bisa diklik saat UI transparan (sudah pointer-events: none dari CSS overlay)
+                // Tapi kita pastikan:
+                uiOverlay.style.pointerEvents = 'none';
+                // Animasi halus sudah di CSS
+            }
+
+            function showUI() {
+                uiOverlay.style.opacity = '1';
+                // Kembalikan agar tombol bisa diklik (elemen btn-group punya pointer-events: all)
+                uiOverlay.style.pointerEvents = 'none'; // overlay tetap none, tombol all
+                // Set teks awal
+                titleEl.style.opacity = '1';
+                subtitleEl.style.opacity = '0.8';
+                subtitleEl.textContent = 'Klik di mana saja untuk menciptakan bintang';
+            }
+
+            // ==================== TOAST ====================
+            function showToast(message) {
+                if (toastTimer) clearTimeout(toastTimer);
+                toastEl.textContent = message;
+                toastEl.classList.add('show');
+                toastTimer = setTimeout(() => {
+                    toastEl.classList.remove('show');
+                }, 1800);
+            }
+
+            // ==================== HELPER ====================
+            function getClosestStar(mx, my, threshold = 25) {
+                let closest = null;
+                let minDist = threshold;
+                for (const star of stars) {
+                    const dx = star.x - mx;
+                    const dy = star.y - my;
+                    const dist = Math.sqrt(dx * dx + dy * dy);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closest = star;
+                    }
+                }
+                return closest;
+            }
+
+            // ==================== RENDER LOOP ====================
+            function render(timestamp) {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                // --- Partikel ambient ---
+                for (const p of ambientParticles) {
+                    p.x += p.speedX;
+                    p.y += p.speedY;
+
+                    if (p.x < -10) p.x = canvas.width + 10;
+                    if (p.x > canvas.width + 10) p.x = -10;
+                    if (p.y < -10) p.y = canvas.height + 10;
+                    if (p.y > canvas.height + 10) p.y = -10;
+
+                    const twinkle = Math.sin(timestamp * p.twinkleSpeed + p.twinkleOffset) * 0.3 + 0.7;
+                    const alpha = p.opacity * twinkle;
+
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+                    ctx.fillStyle = `rgba(200, 210, 240, ${alpha})`;
+                    ctx.fill();
+
+                    if (p.radius > 1.2 && alpha > 0.35) {
+                        ctx.beginPath();
+                        ctx.arc(p.x, p.y, p.radius * 2.5, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(180, 200, 240, ${alpha * 0.15})`;
+                        ctx.fill();
+                    }
+                }
+
+                // --- Garis konstelasi (LEBIH TERANG & TEBAL) ---
+                for (let i = 0; i < stars.length; i++) {
+                    for (let j = i + 1; j < stars.length; j++) {
+                        const dx = stars[i].x - stars[j].x;
+                        const dy = stars[i].y - stars[j].y;
+                        const dist = Math.sqrt(dx * dx + dy * dy);
+
+                        if (dist < CONNECT_DISTANCE) {
+                            // Opacity dinaikkan drastis, hampir penuh pada jarak dekat
+                            const lineAlpha = (1 - dist / CONNECT_DISTANCE) * 0.9;
+                            const gradient = ctx.createLinearGradient(
+                                stars[i].x, stars[i].y, stars[j].x, stars[j].y
+                            );
+                            gradient.addColorStop(0, `rgba(255, 235, 160, ${lineAlpha})`);
+                            gradient.addColorStop(0.5, `rgba(240, 215, 140, ${lineAlpha})`);
+                            gradient.addColorStop(1, `rgba(220, 200, 180, ${lineAlpha})`);
+
+                            ctx.beginPath();
+                            ctx.moveTo(stars[i].x, stars[i].y);
+                            ctx.lineTo(stars[j].x, stars[j].y);
+                            ctx.strokeStyle = gradient;
+                            ctx.lineWidth = 2.0; // Lebih tebal
+                            ctx.stroke();
+                        }
+                    }
+                }
+
+                // --- Bintang user ---
+                const currentTime = timestamp;
+                for (const star of stars) {
+                    const pulse = Math.sin(currentTime * 0.003 + star.pulseOffset) * 1.2 + STAR_RADIUS;
+                    const displayRadius = pulse;
+
+                    // Glow besar
+                    const glowGradient = ctx.createRadialGradient(star.x, star.y, displayRadius * 0.3,
+                        star.x, star.y, displayRadius * 4);
+                    glowGradient.addColorStop(0, 'rgba(255, 235, 180, 0.8)');
+                    glowGradient.addColorStop(0.4, 'rgba(240, 200, 130, 0.3)');
+                    glowGradient.addColorStop(1, 'rgba(240, 180, 100, 0)');
+                    ctx.beginPath();
+                    ctx.arc(star.x, star.y, displayRadius * 4, 0, Math.PI * 2);
+                    ctx.fillStyle = glowGradient;
+                    ctx.fill();
+
+                    // Inti bintang
+                    const coreGradient = ctx.createRadialGradient(star.x, star.y, 0,
+                        star.x, star.y, displayRadius);
+                    coreGradient.addColorStop(0, '#ffffff');
+                    coreGradient.addColorStop(0.3, '#fff8e7');
+                    coreGradient.addColorStop(0.7, '#f0d78c');
+                    coreGradient.addColorStop(1, 'rgba(200, 150, 80, 0.7)');
+                    ctx.beginPath();
+                    ctx.arc(star.x, star.y, displayRadius, 0, Math.PI * 2);
+                    ctx.fillStyle = coreGradient;
+                    ctx.fill();
+
+                    // Titik putih tengah
+                    ctx.beginPath();
+                    ctx.arc(star.x, star.y, displayRadius * 0.35, 0, Math.PI * 2);
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fill();
+                }
+
+                // --- Hover highlight ---
+                const hoveredStar = getClosestStar(mouseX, mouseY, 30);
+                if (hoveredStar) {
+                    ctx.beginPath();
+                    ctx.arc(hoveredStar.x, hoveredStar.y, STAR_RADIUS + 10, 0, Math.PI * 2);
+                    ctx.strokeStyle = 'rgba(255, 240, 200, 0.9)';
+                    ctx.lineWidth = 2.2;
+                    ctx.setLineDash([4, 4]);
+                    ctx.lineDashOffset = timestamp * 0.05;
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                requestAnimationFrame(render);
+            }
+
+            // ==================== EVENT LISTENERS ====================
+            canvas.addEventListener('click', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+
+                const tooClose = stars.some(star => {
+                    const dx = star.x - clickX;
+                    const dy = star.y - clickY;
+                    return Math.sqrt(dx * dx + dy * dy) < STAR_RADIUS * 4;
+                });
+
+                if (!tooClose) {
+                    addStar(clickX, clickY);
+                } else {
+                    showToast('📍 Terlalu dekat dengan bintang lain');
+                }
+            });
+
+            canvas.addEventListener('dblclick', (e) => {
+                e.preventDefault();
+                clearAllStars();
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                const rect = canvas.getBoundingClientRect();
+                mouseX = e.clientX - rect.left;
+                mouseY = e.clientY - rect.top;
+            });
+            canvas.addEventListener('mouseleave', () => {
+                mouseX = -100;
+                mouseY = -100;
+            });
+
+            // Touch events
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                const touch = e.touches[0];
+                const touchX = touch.clientX - rect.left;
+                const touchY = touch.clientY - rect.top;
+
+                const tooClose = stars.some(star => {
+                    const dx = star.x - touchX;
+                    const dy = star.y - touchY;
+                    return Math.sqrt(dx * dx + dy * dy) < STAR_RADIUS * 4;
+                });
+
+                if (!tooClose) {
+                    addStar(touchX, touchY);
+                }
+                mouseX = touchX;
+                mouseY = touchY;
+            }, { passive: false });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                const rect = canvas.getBoundingClientRect();
+                const touch = e.touches[0];
+                mouseX = touch.clientX - rect.left;
+                mouseY = touch.clientY - rect.top;
+            }, { passive: false });
+
+            canvas.addEventListener('touchend', () => {
+                mouseX = -100;
+                mouseY = -100;
+            });
+
+            // Tombol kontrol (hanya berfungsi saat UI terlihat)
+            btnRandom.addEventListener('click', (e) => {
+                e.stopPropagation();
+                generateRandomStars(8);
+            });
+            btnUndo.addEventListener('click', (e) => {
+                e.stopPropagation();
+                undoLastStar();
+            });
+            btnClear.addEventListener('click', (e) => {
+                e.stopPropagation();
+                clearAllStars();
+            });
+
+            // Keyboard shortcuts (selalu aktif)
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'r' || e.key === 'R') {
+                    generateRandomStars(8);
+                } else if (e.key === 'z' || e.key === 'Z') {
+                    undoLastStar();
+                } else if (e.key === 'c' || e.key === 'C') {
+                    clearAllStars();
+                }
+            });
+
+            // Resize
+            window.addEventListener('resize', () => {
+                resizeCanvas();
+                // Filter bintang yang masih dalam layar
+                stars = stars.filter(star =>
+                    star.x >= 0 && star.x <= canvas.width &&
+                    star.y >= 0 && star.y <= canvas.height
+                );
+                updateCounter();
+                // Pastikan UI sesuai status bintang
+                if (stars.length === 0) {
+                    showUI();
+                } else {
+                    hideUI();
+                }
+            });
+
+            // ==================== INISIALISASI ====================
+            resizeCanvas();
+            updateCounter();
+            // Awal: kanvas kosong, UI terlihat
+            showUI();
+
+            // Mulai render loop
+            requestAnimationFrame(render);
+
+            console.log('%c🌌 Constellation Generator %c| Aesthetic Coding %c✨',
+                'font-size:1.2em;color:#f0d78c;', 'color:#aaa;', 'color:#f0d78c;');
+            console.log('%c⌨️  Shortcut: R = Random | Z = Undo | C = Clear All', 'color:#ccc;');
+            console.log('%c🖱️  Klik kanvas untuk bintang, double‑click untuk clear. UI otomatis menghilang.', 'color:#aaa;');
+        })();
+    </script>
+</body>
+</html>
